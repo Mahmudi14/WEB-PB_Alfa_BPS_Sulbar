@@ -11,62 +11,120 @@ class CashController extends Controller
 {
     // HALAMAN KAS PUBLIK
 
-
     public function index(Request $request)
     {
-        // Hanya izinkan 25, 50, atau 100 data.
+        // Validasi pencarian dan filter.
         $validated = $request->validate([
+            'q' => [
+                'nullable',
+                'string',
+                'max:100',
+            ],
+            'kok_status' => [
+                'nullable',
+                Rule::in([
+                    'all',
+                    'unpaid',
+                    'paid',
+                ]),
+            ],
             'per_page' => [
                 'nullable',
                 Rule::in(['25', '50', '100']),
             ],
         ]);
 
+        $search = trim((string) ($validated['q'] ?? ''));
+
+        $kokStatus = $validated['kok_status'] ?? 'all';
+
         $perPage = (int) ($validated['per_page'] ?? 25);
 
+
+        // Query riwayat transaksi.
+        $transactionQuery = CashTransaction::query();
+
+
+        if ($search !== '') {
+            $transactionQuery->whereExists(function ($query) use ($search) {
+                $query->selectRaw('1')
+                    ->from('players')
+                    ->whereColumn(
+                        'players.id',
+                        'cash_transactions.shuttlecock_player_id'
+                    )
+                    ->where(
+                        'players.name',
+                        'like',
+                        '%' . $search . '%'
+                    );
+            });
+        }
+
+
+        // Filter khusus catatan kok otomatis.
+        if ($kokStatus === 'unpaid') {
+
+            // Belum dibayar: nominal di bawah Rp1.000.
+            $transactionQuery
+                ->whereNotNull('shuttlecock_player_id')
+                ->where('amount', '<', 1000);
+        } elseif ($kokStatus === 'paid') {
+
+            // Sudah dibayar: nominal minimal Rp1.000.
+            $transactionQuery
+                ->whereNotNull('shuttlecock_player_id')
+                ->where('amount', '>=', 1000);
+        }
+
+
         // Riwayat terbaru dan pagination.
-        $transactions = CashTransaction::query()
+        $transactions = $transactionQuery
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->paginate($perPage)
             ->withQueryString();
 
-        // Ringkasan menghitung SELURUH transaksi aktif,
-        // bukan hanya transaksi di halaman sekarang.
+
+        // Ringkasan menghitung SELURUH transaksi aktif.
+        // Tidak terpengaruh pencarian maupun filter.
         $summary = DB::table('cash_transactions')
             ->whereNull('deleted_at')
             ->selectRaw("
-            COALESCE(
-                SUM(
-                    CASE
-                        WHEN type = 'pemasukan'
-                        THEN amount ELSE 0
-                    END
-                ), 0
-            ) AS income
-        ")
+                COALESCE(
+                    SUM(
+                        CASE
+                            WHEN type = 'pemasukan'
+                            THEN amount ELSE 0
+                        END
+                    ), 0
+                ) AS income
+            ")
             ->selectRaw("
-            COALESCE(
-                SUM(
-                    CASE
-                        WHEN type = 'pengeluaran'
-                        THEN amount ELSE 0
-                    END
-                ), 0
-            ) AS expense
-        ")
+                COALESCE(
+                    SUM(
+                        CASE
+                            WHEN type = 'pengeluaran'
+                            THEN amount ELSE 0
+                        END
+                    ), 0
+                ) AS expense
+            ")
             ->first();
 
         $income = (int) $summary->income;
         $expense = (int) $summary->expense;
         $balance = $income - $expense;
 
+
         return view('cash.index', compact(
             'transactions',
             'income',
             'expense',
             'balance',
-            'perPage'
+            'perPage',
+            'search',
+            'kokStatus'
         ));
     }
 
@@ -79,6 +137,7 @@ class CashController extends Controller
 
         return view('cash.create');
     }
+
 
     // SIMPAN TRANSAKSI
 
@@ -101,6 +160,7 @@ class CashController extends Controller
             );
     }
 
+
     // FORM EDIT
 
     public function edit(
@@ -112,8 +172,8 @@ class CashController extends Controller
         return view('cash.edit', compact('transaction'));
     }
 
-    // UPDATE TRANSAKSI
 
+    // UPDATE TRANSAKSI
 
     public function update(
         Request $request,
@@ -125,6 +185,7 @@ class CashController extends Controller
             $transaction->shuttlecock_player_id !== null;
 
         if ($isAutomatic) {
+
             $data = $request->validate([
                 'amount' => [
                     'required',
@@ -149,6 +210,7 @@ class CashController extends Controller
                 $transaction->delete();
             }
         } else {
+
             $data = $this->validatedTransaction($request);
 
             $transaction->update([
@@ -173,6 +235,7 @@ class CashController extends Controller
         CashTransaction $transaction
     ) {
         $this->ensureManager($request);
+
         abort_if(
             $transaction->shuttlecock_player_id !== null,
             403,
@@ -197,7 +260,8 @@ class CashController extends Controller
             );
     }
 
-    // VALIDASI EMPAT INPUT
+
+    // VALIDASI INPUT TRANSAKSI
 
     private function validatedTransaction(
         Request $request
@@ -247,6 +311,7 @@ class CashController extends Controller
             'Keterangan wajib diisi.',
         ]);
     }
+
 
     // KEAMANAN AKSES
 
