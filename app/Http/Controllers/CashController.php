@@ -46,19 +46,11 @@ class CashController extends Controller
 
 
         if ($search !== '') {
-            $transactionQuery->whereExists(function ($query) use ($search) {
-                $query->selectRaw('1')
-                    ->from('players')
-                    ->whereColumn(
-                        'players.id',
-                        'cash_transactions.shuttlecock_player_id'
-                    )
-                    ->where(
-                        'players.name',
-                        'like',
-                        '%' . $search . '%'
-                    );
-            });
+            $transactionQuery->where(
+                'description',
+                'like',
+                '%' . $search . '%'
+            );
         }
 
 
