@@ -252,32 +252,6 @@
             </p>
 
 
-            <div class="nova-hero__actions">
-
-                <a class="nova-btn nova-btn--orange" href="#ranking">
-
-                    Jelajahi Ranking
-
-                    <span aria-hidden="true">
-                        ↗
-                    </span>
-
-                </a>
-
-
-                <a class="nova-btn nova-btn--glass" href="{{ route('matches.index') }}">
-
-                    Lihat Pertandingan
-
-                    <span aria-hidden="true">
-                        →
-                    </span>
-
-                </a>
-
-            </div>
-
-
             <div class="nova-hero__keywords">
 
                 <span>PLAY HARD</span>
