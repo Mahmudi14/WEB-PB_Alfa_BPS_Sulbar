@@ -6,7 +6,7 @@
 
 <link rel="stylesheet" href="{{ asset('assets/css/ranking-tabs.css') }}?v=1">
 
-<link rel="stylesheet" href="{{ asset('assets/css/home-v3.css') }}?v=5">
+<link rel="stylesheet" href="{{ asset('assets/css/home-v3.css') }}?v=6">
 <link rel="stylesheet" href="{{ asset('assets/css/home-champions.css') }}?v=4">
 
 <script>
@@ -1000,7 +1000,7 @@
 
 @push('scripts')
 
-<script src="{{ asset('assets/js/home-champions.js') }}?v=5" defer>
+<script src="{{ asset('assets/js/home-champions.js') }}?v=6" defer>
 </script>
 
 
