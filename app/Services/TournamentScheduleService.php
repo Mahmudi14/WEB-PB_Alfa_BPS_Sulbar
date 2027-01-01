@@ -148,6 +148,7 @@ class TournamentScheduleService
     public function generate(Tournament $tournament, array $entryIds): void
     {
         DB::transaction(function () use ($tournament, $entryIds) {
+            SeasonResultGuard::lockActive();
             $tournament = Tournament::whereKey($tournament->id)->lockForUpdate()->firstOrFail();
             if ($tournament->status !== 'draft' || $tournament->fixtures()->exists()) {
                 throw ValidationException::withMessages(['order' => 'Jadwal turnamen sudah ditetapkan dan tidak dapat digenerate ulang.']);
