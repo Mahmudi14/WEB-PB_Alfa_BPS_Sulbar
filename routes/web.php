@@ -5,11 +5,14 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\PlayerController;
+use App\Http\Controllers\PlayerProfileController;
 use App\Http\Controllers\MatchController;
+use App\Http\Controllers\MatchHistoryController;
 use App\Http\Controllers\CashController;
 
 use App\Models\GalleryImage;
-use App\Services\PlayerRankingService;
+use App\Services\SeasonRankingService;
+use App\Services\HomeChampionsService;
 
 
 /*
@@ -19,9 +22,12 @@ use App\Services\PlayerRankingService;
 */
 
 Route::get('/', function (
-    PlayerRankingService $rankingService
+    SeasonRankingService $rankingService,
+    HomeChampionsService $championsService
 ) {
-    $topPlayers = $rankingService->all()
+
+    $rankingPage = $rankingService->pageData();
+    $topPlayers = $rankingPage['players']
         ->filter(
             fn($player) => $player->rank_position <= 3
         );
@@ -31,29 +37,42 @@ Route::get('/', function (
         ->limit(6)
         ->get();
 
+    $champions = $championsService->pageData();
+
     return view('pages.home', compact(
         'topPlayers',
-        'galleryImages'
+        'galleryImages',
+        'rankingPage',
+        'champions'
     ));
 })->name('home');
 
 
-Route::get('/pemain', [
-    PlayerController::class,
-    'index'
-])->name('players.index');
+Route::get(
+    '/pemain',
+    [PlayerController::class, 'index']
+)->name('players.index');
 
 
-Route::get('/pertandingan', [
-    MatchController::class,
-    'index'
-])->name('matches.index');
+Route::get(
+    '/pemain/{player}/profil',
+    [PlayerProfileController::class, 'show']
+)
+    ->whereNumber('player')
+    ->middleware('throttle:60,1')
+    ->name('players.profile.show');
 
 
-Route::get('/kas', [
-    CashController::class,
-    'index'
-])->name('cash.index');
+Route::get(
+    '/pertandingan',
+    [MatchHistoryController::class, 'index']
+)->name('matches.index');
+
+
+Route::get(
+    '/kas',
+    [CashController::class, 'index']
+)->name('cash.index');
 
 
 /*
@@ -86,15 +105,17 @@ Route::middleware('guest')->group(function () {
 
 Route::middleware('auth')->group(function () {
 
-    // LOGOUT
-
     Route::post('/logout', [
         LoginController::class,
         'destroy'
     ])->name('logout');
 
 
-    // PROFIL
+    /*
+    |--------------------------------------------------------------------------
+    | PROFIL
+    |--------------------------------------------------------------------------
+    */
 
     Route::get('/profil', [
         ProfileController::class,
@@ -242,7 +263,11 @@ Route::middleware('auth')->group(function () {
         });
 
 
-    // INFORMASI AKUN PEMAIN
+    /*
+    |--------------------------------------------------------------------------
+    | INFORMASI AKUN PEMAIN
+    |--------------------------------------------------------------------------
+    */
 
     Route::get('/pemain/akun-baru', [
         PlayerController::class,
@@ -260,6 +285,7 @@ Route::middleware('auth')->group(function () {
         ->prefix('admin')
         ->name('admin.')
         ->group(function () {
+
             require __DIR__ . '/admin.php';
         });
 });

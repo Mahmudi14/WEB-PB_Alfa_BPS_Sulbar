@@ -5,10 +5,10 @@ $aId = $fixture->a_entry_id;
 $bId = $fixture->b_entry_id;
 $winnerId = $fixture->winner_entry_id;
 
-$teamA = $fixture->entryA?->display_name
+$teamA = $fixture->entryNameForSeason($fixture->entryA)
 ?? ($isBye ? 'BYE' : 'Menunggu');
 
-$teamB = $fixture->entryB?->display_name
+$teamB = $fixture->entryNameForSeason($fixture->entryB)
 ?? ($isBye ? 'BYE' : 'Menunggu');
 
 $isDraw = !$isBye && $fixture->result === 'draw';
@@ -77,7 +77,7 @@ $ready = !$isBye
 && $aId !== null
 && $bId !== null;
 
-$canOpenEditor = $canManage && $ready;
+$canOpenEditor = $canEditFixture($fixture);
 
 $hasThirdSet = $tournament->set_format === 'best_of_three';
 
@@ -86,7 +86,7 @@ $hasJus = $fixture->jus_a !== null
 @endphp
 
 <article class="match-row
-    {{ $canOpenEditor ? 'match-row--manage' : '' }}
+    {{ ($canOpenEditor || ($canManage && $ready && !$isDraft)) ? 'match-row--manage' : '' }}
     {{ $isPending ? 'match-row--pending' : '' }}">
 
     <div class="match-row__teams">
@@ -172,6 +172,8 @@ $hasJus = $fixture->jus_a !== null
 
     </a>
 
+    @elseif($canManage && $ready && !$isDraft)
+    <span class="match-edit" aria-label="Pertandingan terkunci" title="Pertandingan terkunci">🔒</span>
     @endif
 
     {{-- SET 3 / POIN PENENTU --}}

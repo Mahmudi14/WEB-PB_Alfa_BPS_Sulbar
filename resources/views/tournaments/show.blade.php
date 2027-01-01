@@ -13,11 +13,23 @@
 @php
 $isLiga = $tournament->format === 'liga';
 $isDraft = $tournament->status === 'draft';
+$isCancelled = $tournament->status === 'cancelled';
+$activeSeason = $canManage ? \App\Models\Season::activeOrNull() : null;
+$canEditFixture = fn ($fixture) => $activeSeason !== null && $canManage
+&& !$isDraft && !$isCancelled
+&& !$fixture->is_bye
+&& $fixture->a_entry_id !== null
+&& $fixture->b_entry_id !== null
+&& (($fixture->season_id === null && $fixture->result === null && $fixture->winner_entry_id === null)
+|| ((int) $fixture->season_id === (int) $activeSeason->id && \App\Http\Middleware\EnsureMatchSeason::containsDate(
+$activeSeason, $fixture->played_on?->toDateString()
+)));
 
 $statusLabel = match ($tournament->status) {
 'draft' => 'Draft',
 'active' => 'Berlangsung',
 'completed' => 'Selesai',
+'cancelled' => 'Dihentikan',
 default => 'Tidak diketahui',
 };
 
@@ -79,12 +91,14 @@ $nextRound = $roundIndex !== false
     ->values()
     ->map(function ($fixtures) use (
     $tournament,
-    $canManage
+    $canEditFixture,
+    $isCancelled
     ) {
     return $fixtures->values()
     ->map(function ($fixture) use (
     $tournament,
-    $canManage
+    $canEditFixture,
+    $isCancelled
     ) {
     $isBye = (bool) $fixture->is_bye;
 
@@ -108,10 +122,10 @@ $nextRound = $roundIndex !== false
     && $fixture->b_entry_id !== null;
 
     return [
-    'a' => $fixture->entryA?->display_name
+    'a' => $fixture->entryNameForSeason($fixture->entryA)
     ?? ($isBye ? 'BYE' : 'Menunggu'),
 
-    'b' => $fixture->entryB?->display_name
+    'b' => $fixture->entryNameForSeason($fixture->entryB)
     ?? ($isBye ? 'BYE' : 'Menunggu'),
 
     'a_id' => $fixture->a_entry_id,
@@ -123,10 +137,10 @@ $nextRound = $roundIndex !== false
     ? 'Lolos otomatis'
     : ($fixture->result !== null
     ? 'Selesai'
-    : 'Belum dimainkan'),
+    : ($isCancelled ? 'Tidak dilanjutkan' : 'Belum dimainkan')),
 
 
-    'edit_url' => $canManage && $ready
+    'edit_url' => $canEditFixture($fixture)
     ? route('tournaments.fixtures.edit', [
     'tournament' => $tournament,
     'fixture' => $fixture,
@@ -227,7 +241,7 @@ $nextRound = $roundIndex !== false
                     <h2>Informasi Turnamen</h2>
                 </div>
 
-                <span class="tr-badge tr-badge--{{ $tournament->status }}">
+                <span class="tr-badge tr-badge--{{ $isCancelled ? 'draft' : $tournament->status }}">
                     {{ $statusLabel }}
                 </span>
             </div>
@@ -276,7 +290,7 @@ $nextRound = $roundIndex !== false
                 </div>
 
                 <div class="tr-detail-info-item">
-                    <small>Belum Selesai</small>
+                    <small>{{ $isCancelled ? 'Tidak Dilanjutkan' : 'Belum Selesai' }}</small>
                     <strong>{{ $belumSelesai }}</strong>
                 </div>
 
@@ -291,6 +305,11 @@ $nextRound = $roundIndex !== false
 
         </section>
 
+
+        @include('tournaments._lifecycle', [
+        'adminContext' => false,
+        'lifecycleCanManage' => $canManage,
+        ])
 
         {{-- ATURAN LIGA --}}
         @if($isLiga)
@@ -383,7 +402,7 @@ $nextRound = $roundIndex !== false
 
 
         {{-- DRAFT --}}
-        @if($isDraft && $canManage)
+        @if($isDraft && $canManage && $activeSeason)
 
         <section class="tr-detail-draft">
 

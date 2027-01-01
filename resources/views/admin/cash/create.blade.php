@@ -5,25 +5,17 @@
 
 @section('content')
 
-<div class="adm-page adm-ca-page">
+<div class="adm-page adm-ca-page pb-ca-admin">
 
-    <div class="adm-page__heading">
-        <div>
-            <span class="adm-eyebrow">
-                FINANCIAL MANAGEMENT / CREATE
-            </span>
-
-            <h2>Tambah Transaksi</h2>
-
-            <p>
-                Catat pemasukan atau pengeluaran kas klub.
-            </p>
-        </div>
-
-        <a href="{{ route('admin.cash.index') }}" class="adm-btn adm-btn--secondary">
-            Kembali
-        </a>
-    </div>
+    @include('admin.cash._header', [
+    'heroEyebrow' => 'FINANCIAL MANAGEMENT / CREATE',
+    'heroTitle' => 'TAMBAH',
+    'heroAccent' => 'TRANSAKSI.',
+    'heroDescription' => 'Catat pemasukan atau pengeluaran kas klub.',
+    'heroActions' => [
+    ['url' => route('admin.cash.index'), 'label' => 'Kembali', 'icon' => 'back', 'secondary' => true],
+    ],
+    ])
 
 
     <form method="POST" action="{{ route('admin.cash.store') }}" data-single-submit>

@@ -86,7 +86,7 @@
                 Belum ada pertandingan.
             </strong>
 
-            @if($isDraft && $canManage)
+            @if($isDraft && $canManage && \App\Models\Season::activeOrNull())
             <a href="{{ route(
                         'tournaments.entries',
                         $tournament

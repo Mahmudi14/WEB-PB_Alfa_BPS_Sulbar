@@ -25,7 +25,7 @@
 
         </div>
 
-        @if($canManage)
+        @if($canManage && \App\Models\Season::activeOrNull())
         <div class="tr-hero__actions">
 
             <a href="{{ route('tournaments.create') }}" class="tr-btn tr-btn--accent">
@@ -144,6 +144,7 @@
                             {{ match ($filterStatus) {
                             'active' => 'Berlangsung',
                             'completed' => 'Selesai',
+                            'cancelled' => 'Dihentikan',
                             'draft' => 'Belum Dimulai',
                             default => 'Semua Status',
                             } }}
@@ -174,7 +175,12 @@
                             Selesai
                         </button>
 
-                        @if($canManage)
+                        <button type="button" role="option" data-index-option data-value="cancelled"
+                            aria-selected="{{ $filterStatus === 'cancelled' ? 'true' : 'false' }}">
+                            Dihentikan
+                        </button>
+
+                        @if($canManage && \App\Models\Season::activeOrNull())
                         <button type="button" role="option" data-index-option data-value="draft"
                             aria-selected="{{ $filterStatus === 'draft' ? 'true' : 'false' }}">
                             Belum Dimulai
@@ -255,6 +261,7 @@
             $statusLabel = match ($tournament->status) {
             'active' => 'Berlangsung',
             'completed' => 'Selesai',
+            'cancelled' => 'Dihentikan',
             'draft' => 'Belum Dimulai',
             default => 'Tidak Diketahui',
             };
@@ -290,7 +297,8 @@
 
                             </span>
 
-                            <span class="tr-badge tr-badge--{{ $tournament->status }}">
+                            <span
+                                class="tr-badge tr-badge--{{ $tournament->status === 'cancelled' ? 'draft' : $tournament->status }}">
                                 {{ $statusLabel }}
                             </span>
 
@@ -308,11 +316,11 @@
 
 
                 {{-- TOMBOL HAPUS --}}
-                @if($canManage)
+                @if($canManage && \App\Models\Season::activeOrNull() && $tournament->canBeDeleted())
 
                 <form method="POST" action="{{ route('tournaments.destroy', $tournament) }}"
                     class="tr-delete-form tr-index-delete" data-single-submit
-                    data-confirm="Hapus turnamen {{ $tournament->name }} beserta seluruh pertandingan dan hasilnya?"
+                    data-confirm="Hapus turnamen {{ $tournament->name }} beserta jadwal yang belum memiliki hasil?"
                     data-confirm-title="Hapus Turnamen" data-confirm-text="Ya, Hapus">
 
                     @csrf

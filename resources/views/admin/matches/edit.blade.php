@@ -19,26 +19,14 @@ $teamB = $match->participants
 ->implode(' / ');
 @endphp
 
-<div class="adm-page adm-match-page">
+<div class="adm-page adm-match-page pb-match-admin">
 
-    <div class="adm-page__heading">
-        <div>
-            <span class="adm-eyebrow">
-                MATCH MANAGEMENT / EDIT REGULER
-            </span>
-
-            <h2>Edit Pertandingan</h2>
-
-            <p>
-                Perbarui skor dan jumlah kok
-                tanpa mengubah peserta atau tanggal.
-            </p>
-        </div>
-
-        <a href="{{ route('admin.matches.show', $match) }}" class="adm-btn adm-btn--secondary">
-            Kembali ke Detail
-        </a>
-    </div>
+    @include('admin.matches._header', [
+    'heroEyebrow' => 'MATCH EDIT',
+    'heroTitle' => 'EDIT',
+    'heroDescription' => 'Perbarui skor dan jumlah kok.',
+    'heroBackUrl' => route('admin.matches.show', $match),
+    ])
 
 
     <section class="adm-card adm-match-form-card">

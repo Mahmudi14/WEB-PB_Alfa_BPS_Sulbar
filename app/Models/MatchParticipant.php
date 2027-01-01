@@ -31,6 +31,11 @@ class MatchParticipant extends Model
 
     public function getDisplayNameAttribute(): string
     {
+        if ($this->player_id && $this->match?->season_id) {
+            $name = PlayerSeason::query()->where('season_id', $this->match->season_id)
+                ->where('player_id', $this->player_id)->value('player_name');
+            if ($name !== null) return $name;
+        }
         return $this->player?->name
             ?? $this->guest_name
             ?? 'Pemain Luar';

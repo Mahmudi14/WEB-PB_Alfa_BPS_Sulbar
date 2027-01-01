@@ -5,9 +5,11 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use \App\Models\Concerns\ProtectsMatchSeason;
 
 class TournamentFixture extends Model
 {
+    use ProtectsMatchSeason;
     protected $fillable = [
         'tournament_id',
         'round_number',
@@ -65,6 +67,22 @@ class TournamentFixture extends Model
     public function sets(): HasMany
     {
         return $this->hasMany(TournamentFixtureSet::class, 'fixture_id')->orderBy('set_number');
+    }
+
+    /** Historical names at close time; standings remain attached to the live entry. */
+    public function playerNameForSeason(Player $player): string
+    {
+        if ($this->season_id !== null) {
+            $name = PlayerSeason::query()->where('season_id', $this->season_id)
+                ->where('player_id', $player->id)->value('player_name');
+            if ($name !== null) return $name;
+        }
+        return $player->name;
+    }
+
+    public function entryNameForSeason(?TournamentEntry $entry): ?string
+    {
+        return $entry ? ($entry->players->map(fn(Player $p) => $this->playerNameForSeason($p))->implode(' / ') ?: null) : null;
     }
 
     public function getIsCompletedAttribute(): bool

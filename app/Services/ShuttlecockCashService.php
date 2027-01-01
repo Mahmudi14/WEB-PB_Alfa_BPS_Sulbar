@@ -27,15 +27,18 @@ class ShuttlecockCashService
 
     public function tournamentPairs(int $tournamentId): array
     {
+        // Only affected active-season pairs are resynchronized.
+        $season = SeasonResultGuard::lockActive();
         $all = [];
 
         foreach (['a', 'b'] as $side) {
-            $rows = CompletedMatchQuery::tournament()
+            $rows = CompletedMatchQuery::verifiedTournament()
                 ->join('tournament_entry_players as tep', function ($join) use ($side) {
                     $join->on('tep.entry_id', '=', "tf.{$side}_entry_id")
                         ->on('tep.tournament_id', '=', 'tf.tournament_id');
                 })
                 ->where('tf.tournament_id', $tournamentId)
+                ->where('tf.season_id', $season->id)
                 ->select('tep.player_id', 'tf.played_on')
                 ->get();
 
@@ -53,8 +56,10 @@ class ShuttlecockCashService
     // Panggil di dalam transaksi database penyimpanan pertandingan.
     public function syncPairs(array $pairs, int $actorId): void
     {
+        $season = SeasonResultGuard::lockActive();
         $unique = collect($pairs)
-            ->filter(fn($p) => !empty($p['player_id']) && !empty($p['date']))
+            ->filter(fn($p) => !empty($p['player_id']) && !empty($p['date'])
+                && SeasonPeriod::contains($season->starts_on?->toDateString(), $season->ends_on?->toDateString(), $p['date']))
             ->unique(fn($p) => $p['date'] . ':' . $p['player_id'])
             ->sortBy(fn($p) => $p['date'] . ':' . str_pad(
                 (string) $p['player_id'],
@@ -78,7 +83,10 @@ class ShuttlecockCashService
                 continue;
             }
 
-            $regular = (int) CompletedMatchQuery::regular()
+            // Cash is unique by player + calendar date, not by season.
+            // On a shared boundary date include valid results from BOTH seasons.
+            $regular = (int) CompletedMatchQuery::verifiedRegular()
+                ->whereNotNull('m.season_id')
                 ->whereDate('m.played_on', $date)
                 ->whereExists(fn($q) => $q->selectRaw('1')
                     ->from('match_participants as mp')
@@ -86,7 +94,8 @@ class ShuttlecockCashService
                     ->where('mp.player_id', $playerId))
                 ->sum('m.shuttlecock_count');
 
-            $tournament = (int) CompletedMatchQuery::tournament()
+            $tournament = (int) CompletedMatchQuery::verifiedTournament()
+                ->whereNotNull('tf.season_id')
                 ->whereDate('tf.played_on', $date)
                 ->where(function ($q) use ($playerId) {
                     foreach (['a', 'b'] as $side) {

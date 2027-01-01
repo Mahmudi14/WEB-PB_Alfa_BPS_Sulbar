@@ -18,6 +18,8 @@ class SiteSettingController extends Controller
 {
     private const LOGO_DIRECTORY = 'site-settings/logos';
 
+    private const ANNOUNCEMENT_DIRECTORY = 'site-settings/announcements';
+
     private const CACHE_KEY = 'pb_alfa.site_settings';
 
     public function edit(): View
@@ -66,6 +68,16 @@ class SiteSettingController extends Controller
                 'max:3072',
                 'dimensions:min_width=128,min_height=128,max_width=3000,max_height=3000',
             ],
+            'announcement_enabled' => ['sometimes', 'boolean'],
+            'announcement_image' => [
+                'nullable',
+                'file',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:5120',
+                'dimensions:max_width=4000,max_height=4000',
+            ],
+            'remove_announcement' => ['sometimes', 'boolean'],
             'remove_logo' => [
                 'sometimes',
                 'boolean',
@@ -79,6 +91,10 @@ class SiteSettingController extends Controller
             'Deskripsi Tentang Kami wajib diisi.',
             'about_text.max' =>
             'Deskripsi maksimal 10.000 karakter.',
+            'announcement_image.image' => 'Pengumuman harus berupa gambar.',
+            'announcement_image.mimes' => 'Gunakan gambar JPG, PNG, atau WebP.',
+            'announcement_image.max' => 'Ukuran gambar pengumuman maksimal 5 MB.',
+            'announcement_image.dimensions' => 'Dimensi gambar maksimal 4000 × 4000 piksel.',
             'logo.image' =>
             'File logo harus berupa gambar.',
             'logo.mimes' =>
@@ -99,6 +115,17 @@ class SiteSettingController extends Controller
             ]);
         }
 
+        $removeAnnouncement = $request->boolean('remove_announcement');
+        $hasNewAnnouncement = $request->hasFile('announcement_image');
+        if ($removeAnnouncement && $hasNewAnnouncement) {
+            throw ValidationException::withMessages([
+                'announcement_image' => 'Pilih salah satu: ganti gambar atau hapus gambar.',
+            ]);
+        }
+
+        $newAnnouncementPath = null;
+        $oldAnnouncementPath = null;
+        $announcementChanged = $removeAnnouncement || $hasNewAnnouncement;
         $newLogoPath = null;
         $oldLogoPath = null;
         $logoChanged = $removeLogo || $hasNewLogo;
@@ -127,11 +154,23 @@ class SiteSettingController extends Controller
                 }
             }
 
+            if ($hasNewAnnouncement) {
+                $stored = $request->file('announcement_image')
+                    ->store(self::ANNOUNCEMENT_DIRECTORY, 'public');
+                if (!is_string($stored) || $stored === '') {
+                    throw new RuntimeException('Gambar pengumuman gagal disimpan.');
+                }
+                $newAnnouncementPath = $stored;
+            }
+
             DB::transaction(function () use (
                 $data,
                 $removeLogo,
                 $newLogoPath,
-                &$oldLogoPath
+                &$oldLogoPath,
+                $removeAnnouncement,
+                $newAnnouncementPath,
+                &$oldAnnouncementPath
             ) {
                 $settings = SiteSetting::query()
                     ->whereKey(1)
@@ -152,12 +191,37 @@ class SiteSettingController extends Controller
                     $settings->logo_path = null;
                 }
 
+                $oldAnnouncementPath = $settings->announcement_image_path;
+                if ($newAnnouncementPath !== null) {
+                    $settings->announcement_image_path = $newAnnouncementPath;
+                } elseif ($removeAnnouncement) {
+                    $settings->announcement_image_path = null;
+                }
+
+                // Preserve the flag when an older form does not submit it.
+                $enabled = array_key_exists('announcement_enabled', $data)
+                    ? (bool) $data['announcement_enabled']
+                    : (bool) $settings->announcement_enabled;
+                if ($removeAnnouncement) {
+                    $enabled = false;
+                }
+                if ($enabled && (!$settings->announcement_image_path
+                    || !Storage::disk('public')->exists($settings->announcement_image_path))) {
+                    throw ValidationException::withMessages([
+                        'announcement_image' => 'Unggah gambar pengumuman sebelum mengaktifkan popup.',
+                    ]);
+                }
+                $settings->announcement_enabled = $enabled;
                 $settings->save();
             }, 3);
         } catch (Throwable $exception) {
             if ($newLogoPath !== null) {
                 Storage::disk('public')
                     ->delete($newLogoPath);
+            }
+
+            if ($newAnnouncementPath !== null) {
+                Storage::disk('public')->delete($newAnnouncementPath);
             }
 
             throw $exception;
@@ -188,6 +252,15 @@ class SiteSettingController extends Controller
         ) {
             Storage::disk('public')
                 ->delete($oldLogoPath);
+        }
+
+        // Only remove an old file owned by this module, after a successful save.
+        if (
+            $announcementChanged && is_string($oldAnnouncementPath)
+            && str_starts_with($oldAnnouncementPath, self::ANNOUNCEMENT_DIRECTORY . '/')
+            && $oldAnnouncementPath !== $newAnnouncementPath
+        ) {
+            Storage::disk('public')->delete($oldAnnouncementPath);
         }
 
         return redirect()

@@ -5,30 +5,16 @@
 
 @section('content')
 
-<div class="adm-page adm-tr-page">
+<div class="adm-page adm-tr-page pb-tr-admin">
 
-    <div class="adm-page__heading">
-        <div>
-            <span class="adm-eyebrow">
-                TOURNAMENT SETUP / LANGKAH 3
-            </span>
-
-            <h2>
-                {{ $tournament->format === 'liga'
-                ? 'Pratinjau Jadwal Liga'
-                : 'Pratinjau Bagan Cup' }}
-            </h2>
-
-            <p>
-                {{ $tournament->name }}
-                · {{ count($order) }} peserta
-            </p>
-        </div>
-
-        <a href="{{ route('admin.tournaments.entries', $tournament) }}" class="adm-btn adm-btn--secondary">
-            Ubah Peserta
-        </a>
-    </div>
+    @include('admin.tournaments._header', [
+    'heroEyebrow' => 'TOURNAMENT SETUP / LANGKAH 3',
+    'heroTitle' => 'PRATINJAU',
+    'heroAccent' => $tournament->format === 'liga' ? 'JADWAL LIGA.' : 'BAGAN CUP.',
+    'heroDescription' => $tournament->name . ' · ' . count($order) . ' peserta',
+    'heroUrl' => route('admin.tournaments.entries', $tournament),
+    'heroLabel' => 'Ubah Peserta',
+    ])
 
     <section class="adm-card adm-tr-form-card">
 

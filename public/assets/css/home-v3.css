@@ -582,6 +582,7 @@
 
 .nova-ranking {
     padding: clamp(24px, 4vw, 48px);
+    padding-bottom: 19px;
     border: 1px solid #e3edf2;
     border-radius: 25px;
     overflow: hidden;
@@ -756,11 +757,14 @@
     gap: 14px;
     margin-top: 23px;
     padding-top: 19px;
+    padding-bottom: 0;
     border-top: 1px solid #dce8ef;
 }
 
 .nova-ranking__bottom p {
     display: flex;
+    justify-content: center;
+    align-items: center;
     gap: 8px;
     flex-wrap: wrap;
     margin: 0;
@@ -1750,4 +1754,7 @@
     .nova-rally__smash {
         animation: none !important;
     }
+}
+.nova-home .nova-ranking {
+    padding-bottom: 19px;
 }

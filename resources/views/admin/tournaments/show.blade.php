@@ -7,12 +7,23 @@
 
 @php
 $isDraft = $tournament->status === 'draft';
+$isCancelled = $tournament->status === 'cancelled';
+$activeSeason = \App\Models\Season::activeOrNull();
+$canEditFixture = fn ($fixture) => $activeSeason !== null && !$isDraft && !$isCancelled
+&& !$fixture->is_bye
+&& $fixture->a_entry_id !== null
+&& $fixture->b_entry_id !== null
+&& (($fixture->season_id === null && $fixture->result === null && $fixture->winner_entry_id === null)
+|| ((int) $fixture->season_id === (int) $activeSeason->id && \App\Http\Middleware\EnsureMatchSeason::containsDate(
+$activeSeason, $fixture->played_on?->toDateString()
+)));
 $isLiga = $tournament->format === 'liga';
 
 $statusLabel = match ($tournament->status) {
 'draft' => 'Draft',
 'active' => 'Berlangsung',
 'completed' => 'Selesai',
+'cancelled' => 'Dihentikan',
 default => 'Tidak diketahui',
 };
 
@@ -20,6 +31,7 @@ $statusColor = match ($tournament->status) {
 'draft' => 'warning',
 'active' => 'info',
 'completed' => 'success',
+'cancelled' => 'warning',
 default => 'info',
 };
 
@@ -75,48 +87,28 @@ $nextRound = $roundIndex !== false
     : 2;
     @endphp
 
-    <div class="adm-page adm-tr-page">
+    <div class="adm-page adm-tr-page pb-tr-admin">
 
         {{-- HEADER --}}
 
-        <div class="adm-page__heading">
+        @include('admin.tournaments._header', [
+        'heroEyebrow' => 'TOURNAMENT MANAGEMENT / DETAIL',
+        'heroTitle' => 'DETAIL',
+        'heroAccent' => 'TURNAMEN.',
+        'heroDescription' => strtoupper($tournament->format) . ' · ' . ($tournament->match_type === 'ganda' ? 'Ganda' :
+        'Tunggal') . ' · ' . $tournament->set_format_label,
+        'heroUrl' => route('admin.tournaments.index'),
+        'heroLabel' => 'Kembali',
+        ])
 
-            <div>
-                <span class="adm-eyebrow">
-                    TOURNAMENT MANAGEMENT / DETAIL
-                </span>
-
-                <h2>{{ $tournament->name }}</h2>
-
-                <p>
-                    {{ strtoupper($tournament->format) }}
-                    · {{ $tournament->match_type === 'ganda'
-                    ? 'Ganda' : 'Tunggal' }}
-                    · {{ $tournament->set_format_label }}
-                </p>
-            </div>
-
-            <div class="adm-player-page-actions">
-
-                <a href="{{ route('admin.tournaments.index') }}" class="adm-btn adm-btn--secondary">
-                    Kembali
-                </a>
-
-                @if($isDraft)
-
-                <a href="{{ route('admin.tournaments.rules.edit', $tournament) }}" class="adm-btn adm-btn--primary">
-                    Ubah Aturan
-                </a>
-
-                <a href="{{ route('admin.tournaments.entries', $tournament) }}" class="adm-btn adm-btn--secondary">
-                    Atur Peserta
-                </a>
-
-                @endif
-
-            </div>
-
+        @if($isDraft && $activeSeason)
+        <div class="pb-tr-draft-actions">
+            <a href="{{ route('admin.tournaments.rules.edit', $tournament) }}" class="adm-btn adm-btn--primary">Ubah
+                Aturan</a>
+            <a href="{{ route('admin.tournaments.entries', $tournament) }}" class="adm-btn adm-btn--secondary">Atur
+                Peserta</a>
         </div>
+        @endif
 
 
         {{-- IDENTITAS TURNAMEN --}}
@@ -151,7 +143,7 @@ $nextRound = $roundIndex !== false
             ['label' => 'Total Peserta', 'value' => $tournament->entries->count()],
             ['label' => 'Total Pertandingan', 'value' => $totalMatches],
             ['label' => 'Sudah Selesai', 'value' => $completedMatches],
-            ['label' => 'Belum Selesai', 'value' => $pendingMatches],
+            ['label' => $isCancelled ? 'Tidak Dilanjutkan' : 'Belum Selesai', 'value' => $pendingMatches],
             ] as $item)
 
             <div class="adm-card adm-tr-stat">
@@ -183,6 +175,11 @@ $nextRound = $roundIndex !== false
 
         @endif
 
+
+        @include('tournaments._lifecycle', [
+        'adminContext' => true,
+        'lifecycleCanManage' => true,
+        ])
 
         {{-- INFORMASI DAN PESERTA --}}
 
@@ -285,7 +282,7 @@ $nextRound = $roundIndex !== false
 
                 </div>
 
-                @if($isDraft)
+                @if($isDraft && $activeSeason)
 
                 <a href="{{ route('admin.tournaments.entries', $tournament) }}"
                     class="adm-btn adm-btn--secondary adm-tr-inline-action">
@@ -314,7 +311,9 @@ $nextRound = $roundIndex !== false
                 </p>
             </div>
 
-            @if($tournament->entries->count() >= 2)
+            @if(!$activeSeason)
+            <p>Tidak ada musim aktif. Persiapan dilanjutkan setelah musim baru dimulai.</p>
+            @elseif($tournament->entries->count() >= 2)
 
             <a href="{{ route('admin.tournaments.schedule', $tournament) }}" class="adm-btn adm-btn--primary">
                 Pratinjau Jadwal
@@ -436,7 +435,8 @@ $nextRound = $roundIndex !== false
 
                     <p>
                         Jadwal pertandingan berdasarkan ronde.
-                        Pilih Edit Skor untuk memperbarui hasil.
+                        {{ $isCancelled ? 'Hasil dan jadwal terkunci permanen.' : 'Pilih Edit Skor pada pertandingan
+                        yang dapat dikelola.' }}
                     </p>
                 </div>
 
@@ -528,14 +528,14 @@ $nextRound = $roundIndex !== false
                     @php
                     $isBye = (bool) $fixture->is_bye;
 
-                    $aName = $fixture->entryA?->display_name
+                    $aName = $fixture->entryNameForSeason($fixture->entryA)
                     ?? (
                     $isBye
                     ? 'BYE'
                     : 'Menunggu'
                     );
 
-                    $bName = $fixture->entryB?->display_name
+                    $bName = $fixture->entryNameForSeason($fixture->entryB)
                     ?? (
                     $isBye
                     ? 'BYE'
@@ -681,7 +681,7 @@ $nextRound = $roundIndex !== false
 
                         <div class="adm-tr-scoreboard__action">
 
-                            @if($ready)
+                            @if($canEditFixture($fixture))
 
                             <a href="{{ route(
                                                 'admin.tournaments.fixtures.edit',
@@ -702,6 +702,8 @@ $nextRound = $roundIndex !== false
 
                             </a>
 
+                            @elseif($ready)
+                            <span class="adm-tr-scoreboard__bye">🔒 Terkunci</span>
                             @elseif($isBye)
 
                             <span class="adm-tr-scoreboard__bye">
@@ -738,37 +740,6 @@ $nextRound = $roundIndex !== false
 
         @endif
 
-
-        {{-- HAPUS TURNAMEN --}}
-
-        <section class="adm-card adm-tr-danger">
-
-            <div>
-
-                <h3>Hapus Turnamen</h3>
-
-                <p>
-                    Turnamen dan seluruh fixture terkait akan
-                    dihapus. Pemakaian kok yang berkaitan
-                    akan dihitung ulang oleh sistem.
-                </p>
-
-            </div>
-
-            <form method="POST" action="{{ route('admin.tournaments.destroy', $tournament) }}" data-single-submit
-                data-confirm="Hapus turnamen {{ $tournament->name }} beserta seluruh pertandingannya?"
-                data-confirm-title="Hapus Turnamen" data-confirm-text="Ya, Hapus">
-
-                @csrf
-                @method('DELETE')
-
-                <button type="submit" class="adm-btn adm-btn--danger">
-                    Hapus Turnamen
-                </button>
-
-            </form>
-
-        </section>
 
     </div>
 

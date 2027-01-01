@@ -16,31 +16,18 @@ default => 'Belum Ada Hasil',
 };
 @endphp
 
-<div class="adm-page adm-match-page">
+<div class="adm-page adm-match-page pb-match-admin">
 
-    <div class="adm-page__heading">
-        <div>
-            <span class="adm-eyebrow">
-                MATCH MANAGEMENT / DETAIL
-            </span>
-
-            <h2>Detail Pertandingan</h2>
-
-            <p>
-                Informasi hasil dan peserta pertandingan.
-            </p>
-        </div>
-
-        <div class="adm-player-page-actions">
-            <a href="{{ route('admin.matches.index') }}" class="adm-btn adm-btn--secondary">
-                Kembali
-            </a>
-
-            <a href="{{ $detail['edit_url'] }}" class="adm-btn adm-btn--primary">
-                Edit Skor & Kok
-            </a>
-        </div>
-    </div>
+    @include('admin.matches._header', [
+    'heroEyebrow' => 'MATCH DETAIL',
+    'heroTitle' => 'DETAIL',
+    'heroDescription' => 'Hasil dan peserta pertandingan.',
+    'heroBackUrl' => route('admin.matches.index'),
+    'heroActionUrl' => $detail['edit_url'],
+    'heroActionLabel' => 'Edit Skor & Kok',
+    'heroActionIcon' => 'edit',
+    'heroLocked' => !$detail['edit_url'],
+    ])
 
     <section class="adm-card adm-match-detail">
 
@@ -134,7 +121,7 @@ default => 'Belum Ada Hasil',
             @if($pending)
             <p class="adm-match-detail__hint">
                 Pertandingan belum selesai.
-                Skor dapat dilengkapi melalui halaman Edit.
+                {{ $detail['edit_url'] ? 'Skor dapat dilengkapi melalui halaman Edit.' : 'Pertandingan terkunci.' }}
             </p>
             @endif
 

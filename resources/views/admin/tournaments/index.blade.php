@@ -5,26 +5,25 @@
 
 @section('content')
 
-<div class="adm-page adm-tr-page">
+<div class="adm-page adm-tr-page pb-tr-admin">
 
-    <div class="adm-page__heading">
-        <div>
-            <span class="adm-eyebrow">TOURNAMENT MANAGEMENT</span>
-            <h2>Data Turnamen</h2>
-            <p>Kelola kompetisi Liga dan Cup PB Alfa.</p>
-        </div>
+    @include('admin.tournaments._header', [
+    'heroEyebrow' => 'TOURNAMENT MANAGEMENT',
+    'heroTitle' => 'DATA',
+    'heroAccent' => 'TURNAMEN.',
+    'heroDescription' => 'Kelola kompetisi Liga dan Cup PB Alfa.',
+    'heroUrl' => \App\Models\Season::activeOrNull() ? route('admin.tournaments.create') : null,
+    'heroLabel' => 'Buat Turnamen',
+    'heroIcon' => 'plus',
+    ])
 
-        <a href="{{ route('admin.tournaments.create') }}" class="adm-btn adm-btn--primary">
-            + Buat Turnamen
-        </a>
-    </div>
-
-    <div class="adm-tr-stats">
+    <div class="adm-tr-stats pb-tr-overview-stats">
         @foreach([
         ['label' => 'Total Turnamen', 'value' => $counts->total ?? 0],
         ['label' => 'Draft', 'value' => $counts->drafts ?? 0],
         ['label' => 'Berlangsung', 'value' => $counts->active ?? 0],
         ['label' => 'Selesai', 'value' => $counts->completed ?? 0],
+        ['label' => 'Dihentikan', 'value' => $counts->cancelled ?? 0],
         ] as $item)
         <div class="adm-card adm-tr-stat">
             <span>{{ $item['label'] }}</span>
@@ -71,6 +70,7 @@
                         <option value="draft" @selected($filterStatus==='draft' )>Draft</option>
                         <option value="active" @selected($filterStatus==='active' )>Berlangsung</option>
                         <option value="completed" @selected($filterStatus==='completed' )>Selesai</option>
+                        <option value="cancelled" @selected($filterStatus==='cancelled' )>Dihentikan</option>
                     </select>
                 </div>
             </div>
@@ -91,12 +91,14 @@
             'draft' => 'Draft',
             'active' => 'Berlangsung',
             'completed' => 'Selesai',
+            'cancelled' => 'Dihentikan',
             default => 'Tidak diketahui',
             };
             $pill = match ($tournament->status) {
             'draft' => 'warning',
             'active' => 'info',
             'completed' => 'success',
+            'cancelled' => 'warning',
             default => 'info',
             };
             @endphp
@@ -138,7 +140,7 @@
                     </div>
                     <div>
                         <strong>{{ $tournament->fixtures_count }}</strong>
-                        <span>Fixture</span>
+                        <span>Jadwal</span>
                     </div>
                 </div>
 
@@ -147,7 +149,7 @@
                         Detail
                     </a>
 
-                    @if($tournament->status === 'draft')
+                    @if($tournament->status === 'draft' && \App\Models\Season::activeOrNull())
                     <a href="{{ route('admin.tournaments.rules.edit', $tournament) }}"
                         class="adm-btn adm-btn--secondary">
                         Atur

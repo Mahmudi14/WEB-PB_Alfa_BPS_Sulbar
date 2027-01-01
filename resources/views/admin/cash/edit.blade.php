@@ -14,37 +14,18 @@ $type = $isAuto
 : old('type', $transaction->type);
 @endphp
 
-<div class="adm-page adm-ca-page">
+<div class="adm-page adm-ca-page pb-ca-admin">
 
-    <div class="adm-page__heading">
-
-        <div>
-            <span class="adm-eyebrow">
-                FINANCIAL MANAGEMENT / EDIT
-            </span>
-
-            <h2>Edit Transaksi</h2>
-
-            <p>
-                {{ $isAuto
-                ? 'Koreksi nominal catatan kok otomatis.'
-                : 'Perbarui rincian transaksi manual.' }}
-            </p>
-        </div>
-
-        <div class="adm-player-page-actions">
-
-            <a href="{{ route('admin.cash.index') }}" class="adm-btn adm-btn--secondary">
-                Kembali
-            </a>
-
-            <a href="{{ route('admin.cash.show', $transaction) }}" class="adm-btn adm-btn--primary">
-                Lihat Detail
-            </a>
-
-        </div>
-
-    </div>
+    @include('admin.cash._header', [
+    'heroEyebrow' => 'FINANCIAL MANAGEMENT / EDIT',
+    'heroTitle' => 'EDIT',
+    'heroAccent' => 'TRANSAKSI.',
+    'heroDescription' => $isAuto ? 'Koreksi nominal catatan kok otomatis.' : 'Perbarui rincian transaksi manual.',
+    'heroActions' => [
+    ['url' => route('admin.cash.index'), 'label' => 'Kembali', 'icon' => 'back', 'secondary' => true],
+    ['url' => route('admin.cash.show', $transaction), 'label' => 'Lihat Detail', 'icon' => 'detail'],
+    ],
+    ])
 
 
     <form method="POST" action="{{ route('admin.cash.update', $transaction) }}" data-single-submit>

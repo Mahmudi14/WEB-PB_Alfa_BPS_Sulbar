@@ -25,26 +25,16 @@ $existing = array_values($existing);
 $visibleCount = min(32, max(2, count($existing)));
 @endphp
 
-<div class="adm-page adm-tr-page">
+<div class="adm-page adm-tr-page pb-tr-admin">
 
-    <div class="adm-page__heading">
-        <div>
-            <span class="adm-eyebrow">
-                TOURNAMENT SETUP / LANGKAH 2
-            </span>
-
-            <h2>Atur Peserta Turnamen</h2>
-
-            <p>
-                {{ $tournament->name }}
-                · {{ $isDouble ? 'Ganda' : 'Tunggal' }}
-            </p>
-        </div>
-
-        <a href="{{ route('admin.tournaments.rules.edit', $tournament) }}" class="adm-btn adm-btn--secondary">
-            Ubah Aturan
-        </a>
-    </div>
+    @include('admin.tournaments._header', [
+    'heroEyebrow' => 'TOURNAMENT SETUP / LANGKAH 2',
+    'heroTitle' => 'PESERTA',
+    'heroAccent' => 'TURNAMEN.',
+    'heroDescription' => $tournament->name . ' · ' . ($isDouble ? 'Ganda' : 'Tunggal'),
+    'heroUrl' => route('admin.tournaments.rules.edit', $tournament),
+    'heroLabel' => 'Ubah Aturan',
+    ])
 
     <form id="admin-tr-entries-form" method="POST" action="{{ route('admin.tournaments.entries.save', $tournament) }}"
         data-admin-tr-entries data-single-submit>

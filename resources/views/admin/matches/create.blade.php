@@ -16,24 +16,14 @@ $slots = [
 ];
 @endphp
 
-<div class="adm-page adm-match-page">
+<div class="adm-page adm-match-page pb-match-admin">
 
-    <div class="adm-page__heading">
-        <div>
-            <span class="adm-eyebrow">
-                MATCH MANAGEMENT / CREATE
-            </span>
-            <h2>Tambah Pertandingan</h2>
-            <p>
-                Buat pertandingan reguler baru,
-                dengan hasil selesai maupun pending.
-            </p>
-        </div>
-
-        <a href="{{ route('admin.matches.index') }}" class="adm-btn adm-btn--secondary">
-            Kembali
-        </a>
-    </div>
+    @include('admin.matches._header', [
+    'heroEyebrow' => 'MATCH CREATE',
+    'heroTitle' => 'TAMBAH',
+    'heroDescription' => 'Buat pertandingan reguler.',
+    'heroBackUrl' => route('admin.matches.index'),
+    ])
 
     <form id="admin-match-create" method="POST" action="{{ route('admin.matches.store') }}" data-single-submit
         data-admin-match-form>

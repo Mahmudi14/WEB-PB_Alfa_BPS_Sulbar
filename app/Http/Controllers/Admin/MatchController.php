@@ -5,16 +5,42 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\BadmintonMatch;
 use App\Models\Player;
+use App\Models\Season;
+use App\Http\Middleware\EnsureMatchSeason;
 use App\Models\TournamentFixture;
 use App\Services\CompletedMatchQuery;
 use App\Services\ShuttlecockCashService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class MatchController extends Controller
 {
+    private ?Season $historyActiveSeason = null;
+    private bool $historySeasonLoaded = false;
+
+    private function canEditDate(?string $date, ?int $seasonId): bool
+    {
+        if (!$this->historySeasonLoaded) {
+            $this->historyActiveSeason = Season::activeOrNull();
+            $this->historySeasonLoaded = true;
+        }
+        return $this->historyActiveSeason !== null && $seasonId === (int) $this->historyActiveSeason->id && EnsureMatchSeason::containsDate($this->historyActiveSeason, $date);
+    }
+
+    /**
+     * Filter riwayat admin: hasil final per fixture, bukan status akhir kompetisi.
+     * CompletedMatchQuery tetap menjadi dasar; validasi tambahan ini tidak
+     * mengubah perhitungan ranking, statistik, atau kas.
+     */
+    private function completedTournamentHistory(): Builder
+    {
+        return CompletedMatchQuery::verifiedTournament();
+    }
+
     public function index(Request $request)
     {
         $data = $request->validate([
@@ -28,8 +54,7 @@ class MatchController extends Controller
         $tanggal = $data['tanggal'] ?? null;
         $sumber = $data['sumber'] ?? 'semua';
 
-        $regular = DB::table('matches as m')
-            ->whereNull('m.deleted_at')
+        $regular = CompletedMatchQuery::verifiedRegular()
             ->when(
                 $tanggal,
                 fn($q) => $q->whereDate('m.played_on', $tanggal)
@@ -45,7 +70,7 @@ class MatchController extends Controller
                 m.created_at AS urutan
             ");
 
-        $tournament = CompletedMatchQuery::tournament()
+        $tournament = $this->completedTournamentHistory()
             ->when(
                 $tanggal,
                 fn($q) => $q->whereDate('tf.played_on', $tanggal)
@@ -145,7 +170,7 @@ class MatchController extends Controller
     public function showFixture(TournamentFixture $fixture)
     {
         abort_unless(
-            CompletedMatchQuery::tournament()
+            $this->completedTournamentHistory()
                 ->where('tf.id', $fixture->id)
                 ->exists(),
             404
@@ -512,7 +537,8 @@ class MatchController extends Controller
             'result' => $match->result,
             'shuttlecock_count' => $match->shuttlecock_count,
             'detail_url' => route('admin.matches.show', $match),
-            'edit_url' => route('admin.matches.edit', $match),
+            'edit_url' => $this->canEditDate($match->played_on?->toDateString(), $match->season_id === null ? null : (int) $match->season_id)
+                ? route('admin.matches.edit', $match) : null,
         ];
     }
 
@@ -537,13 +563,13 @@ class MatchController extends Controller
 
         $a = $fixture->entryA?->players
             ?->sortBy(fn($p) => $p->pivot?->slot ?? 0)
-            ?->pluck('name')
+            ?->map(fn($p) => $fixture->playerNameForSeason($p))
             ?->values()
             ?->all() ?? [];
 
         $b = $fixture->entryB?->players
             ?->sortBy(fn($p) => $p->pivot?->slot ?? 0)
-            ?->pluck('name')
+            ?->map(fn($p) => $fixture->playerNameForSeason($p))
             ?->values()
             ?->all() ?? [];
 
@@ -568,13 +594,15 @@ class MatchController extends Controller
                 'admin.matches.fixtures.show',
                 $fixture->id
             ),
-            'edit_url' => route(
-                'admin.tournaments.fixtures.edit',
-                [
-                    $fixture->tournament_id,
-                    $fixture->id,
-                ]
-            ),
+            'edit_url' => $fixture->tournament->status !== 'cancelled'
+                && $this->canEditDate($fixture->played_on?->toDateString(), $fixture->season_id === null ? null : (int) $fixture->season_id)
+                ? route(
+                    'admin.tournaments.fixtures.edit',
+                    [
+                        $fixture->tournament_id,
+                        $fixture->id,
+                    ]
+                ) : null,
         ];
     }
 }

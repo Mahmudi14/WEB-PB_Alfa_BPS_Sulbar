@@ -5,26 +5,17 @@
 
 @section('content')
 
-<div class="adm-page adm-ca-page">
+<div class="adm-page adm-ca-page pb-ca-admin">
 
-    <div class="adm-page__heading">
-        <div>
-            <span class="adm-eyebrow">
-                FINANCIAL MANAGEMENT
-            </span>
-
-            <h2>Keuangan Klub</h2>
-
-            <p>
-                Kelola seluruh pemasukan, pengeluaran,
-                dan pencatatan kok PB Alfa.
-            </p>
-        </div>
-
-        <a href="{{ route('admin.cash.create') }}" class="adm-btn adm-btn--primary">
-            + Tambah Transaksi
-        </a>
-    </div>
+    @include('admin.cash._header', [
+    'heroEyebrow' => 'FINANCIAL MANAGEMENT',
+    'heroTitle' => 'DATA',
+    'heroAccent' => 'KEUANGAN.',
+    'heroDescription' => 'Kelola pemasukan, pengeluaran, dan kas kok.',
+    'heroActions' => [
+    ['url' => route('admin.cash.create'), 'label' => 'Tambah Transaksi', 'icon' => 'plus'],
+    ],
+    ])
 
 
     {{-- RINGKASAN KEUANGAN --}}
@@ -204,7 +195,10 @@
 
         {{-- TABEL --}}
 
-        <div class="adm-table-wrap adm-ca-table-wrap">
+        <p class="pb-ca-scroll-hint">Geser tabel ke samping untuk melihat seluruh kolom.</p>
+
+        <div class="adm-table-wrap adm-ca-table-wrap" tabindex="0" role="region"
+            aria-label="Tabel riwayat transaksi, dapat digeser ke samping">
 
             <table class="adm-table adm-ca-table">
 
@@ -295,13 +289,22 @@
                             <div class="adm-ca-actions">
 
                                 <a href="{{ route('admin.cash.show', $transaction) }}"
-                                    class="adm-player-action adm-player-action--detail">
-                                    Detail
+                                    class="adm-player-action adm-player-action--detail" title="Detail transaksi"
+                                    aria-label="Detail transaksi nomor {{ $transaction->id }}">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />
+                                        <circle cx="12" cy="12" r="3" />
+                                    </svg>
                                 </a>
 
                                 <a href="{{ route('admin.cash.edit', $transaction) }}"
-                                    class="adm-player-action adm-player-action--edit">
-                                    Edit
+                                    class="adm-player-action adm-player-action--edit" title="Edit transaksi"
+                                    aria-label="Edit transaksi nomor {{ $transaction->id }}">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4Z" />
+                                    </svg>
                                 </a>
 
                             </div>
@@ -312,7 +315,7 @@
                     @empty
 
                     <tr>
-                        <td colspan="9" class="adm-empty">
+                        <td colspan="7" class="adm-empty">
                             Tidak ada transaksi yang cocok
                             dengan filter.
                         </td>

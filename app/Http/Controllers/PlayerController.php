@@ -3,8 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Player;
+use App\Models\Season;
+use App\Services\SeasonResultGuard;
 use App\Models\User;
-use App\Services\PlayerRankingService;
+use App\Services\SeasonRankingService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,32 +16,84 @@ use Illuminate\Validation\ValidationException;
 
 class PlayerController extends Controller
 {
-    // Daftar pemain
+    /*
+    |--------------------------------------------------------------------------
+    | DAFTAR PEMAIN BERDASARKAN MUSIM
+    |--------------------------------------------------------------------------
+    */
 
-    public function index(PlayerRankingService $rankingService)
-    {
-        $players = $rankingService->all();
+    public function index(
+        Request $request,
+        SeasonRankingService $rankingService
+    ) {
+        $rawSeason = $request->query('season');
 
-        return view('players.index', compact('players'));
+        $seasonId = null;
+
+        if ($rawSeason !== null) {
+            abort_unless(is_string($rawSeason), 404);
+
+            $seasonId = filter_var(
+                $rawSeason,
+                FILTER_VALIDATE_INT,
+                [
+                    'options' => [
+                        'min_range' => 1,
+                    ],
+                ]
+            );
+
+            abort_if($seasonId === false, 404);
+        }
+
+        $gender = $request->query('gender', 'L');
+
+        $selectedGender = in_array(
+            $gender,
+            ['L', 'P'],
+            true
+        ) ? $gender : 'L';
+
+        $data = $rankingService->pageData($seasonId);
+
+        $data['selectedGender'] = $selectedGender;
+
+        return view('players.index', $data);
     }
 
 
-    // Form tambah
+    /*
+    |--------------------------------------------------------------------------
+    | FORM TAMBAH PEMAIN
+    |--------------------------------------------------------------------------
+    */
 
     public function create()
     {
+        $season = Season::activeOrNull();
+        abort_unless($season, 403, 'Tidak ada musim aktif.');
+        abort_if($season->initial_score === null, 403, 'Administrator harus menetapkan skor awal standar melalui Manajemen Musim.');
         return view('players.create');
     }
 
 
-    // Simpan pemain
+    /*
+    |--------------------------------------------------------------------------
+    | SIMPAN PEMAIN
+    |--------------------------------------------------------------------------
+    */
 
     public function store(Request $request)
     {
         $this->normalizeInput($request);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
             'email' => [
                 'nullable',
                 'email',
@@ -47,22 +101,29 @@ class PlayerController extends Controller
                 Rule::unique('users', 'email'),
                 Rule::unique('players', 'email'),
             ],
+
             'gender' => [
                 'required',
                 Rule::in(['L', 'P']),
             ],
-            'initial_score' => [
-                'required',
-                'integer',
-                'between:-999999,999999',
-            ],
+            'initial_score' => ['missing'],
+            'expected_initial_score' => ['missing'],
+
         ]);
 
         try {
             DB::transaction(function () use ($data) {
+                $season = SeasonResultGuard::lockActive();
+                if ($season->initial_score === null) {
+                    throw ValidationException::withMessages([
+                        'season_id' => 'Administrator harus menetapkan skor awal standar melalui Manajemen Musim.',
+                    ]);
+                }
+
                 $userId = null;
 
-                // Akun login dibuat jika email diisi
+                // Akun login dibuat jika email diisi.
+
                 if (!empty($data['email'])) {
                     $user = User::create([
                         'name' => $data['name'],
@@ -76,16 +137,18 @@ class PlayerController extends Controller
                     $userId = $user->id;
                 }
 
-                // Profil pemain selalu dibuat
+                // Profil pemain selalu dibuat.
+
                 Player::create([
                     'name' => $data['name'],
                     'email' => $data['email'] ?? null,
                     'gender' => $data['gender'],
-                    'initial_score' => $data['initial_score'],
+                    'initial_score' => (int) $season->initial_score,
                     'user_id' => $userId,
                 ]);
             }, 3);
         } catch (QueryException $exception) {
+
             $this->handleDuplicateEmail($exception);
         }
 
@@ -100,60 +163,81 @@ class PlayerController extends Controller
     }
 
 
-    // Form edit
+    /*
+    |--------------------------------------------------------------------------
+    | FORM EDIT PEMAIN
+    |--------------------------------------------------------------------------
+    */
 
-    public function edit(Request $request, Player $player)
-    {
+    public function edit(
+        Request $request,
+        Player $player
+    ) {
         $player->load('user');
 
-        $this->ensureCanModify($request, $player);
+        $this->ensureCanModify(
+            $request,
+            $player
+        );
 
-        return view('players.edit', compact('player'));
+        return view(
+            'players.edit',
+            compact('player')
+        );
     }
 
 
-    // Update pemain
+    /*
+    |--------------------------------------------------------------------------
+    | UPDATE PEMAIN
+    |--------------------------------------------------------------------------
+    */
 
-    public function update(Request $request, Player $player)
-    {
+    public function update(
+        Request $request,
+        Player $player
+    ) {
         $player->load('user');
 
-        $this->ensureCanModify($request, $player);
+        $this->ensureCanModify(
+            $request,
+            $player
+        );
 
         $this->normalizeInput($request);
 
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
+
             'email' => [
                 'nullable',
                 'email',
                 'max:255',
+
                 Rule::unique('players', 'email')
                     ->ignore($player->id),
+
                 Rule::unique('users', 'email')
                     ->ignore($player->user_id),
             ],
+
             'gender' => [
                 'required',
                 Rule::in(['L', 'P']),
             ],
-            'initial_score' => [
-                'required',
-                'integer',
-                'between:-999999,999999',
-            ],
+            'initial_score' => ['missing'],
+            'expected_initial_score' => ['missing'],
+
         ]);
 
+
         /*
-        |--------------------------------------------------------------------------
-        | PERLINDUNGAN AKUN ADMIN
-        |--------------------------------------------------------------------------
-        |
-        | Email akun administrator tidak boleh dikosongkan.
-        | Hal ini mencegah akun admin menjadi nonaktif
-        | melalui formulir edit pemain lama.
-        |
-        */
+         * Email administrator tidak boleh dikosongkan.
+         */
 
         if (
             $player->user?->role === 'admin'
@@ -168,19 +252,22 @@ class PlayerController extends Controller
         $createdAccount = false;
 
         try {
+
             DB::transaction(function () use (
                 $player,
                 $data,
                 &$createdAccount
             ) {
+
                 $user = $player->user;
+
                 $email = $data['email'] ?? null;
 
                 if ($user) {
 
                     /*
-                     * Akun lama tetap menggunakan password
-                     * dan status aktivasi yang sudah dimiliki.
+                     * Pertahankan password dan status
+                     * aktivasi akun existing.
                      */
 
                     $user->name = $data['name'];
@@ -188,20 +275,16 @@ class PlayerController extends Controller
                     if ($email !== null) {
 
                         /*
-                         * PERBAIKAN:
-                         *
-                         * Memperbarui email tidak otomatis
-                         * mengaktifkan kembali akun nonaktif.
-                         *
-                         * Status is_active tetap seperti semula.
+                         * Perubahan email tidak otomatis
+                         * mengaktifkan akun nonaktif.
                          */
 
                         $user->email = $email;
                     } else {
 
                         /*
-                         * Mengosongkan email tetap menonaktifkan
-                         * akses login seperti aturan sebelumnya.
+                         * Email kosong menonaktifkan
+                         * akses login.
                          */
 
                         $user->is_active = false;
@@ -211,8 +294,8 @@ class PlayerController extends Controller
                 } elseif ($email !== null) {
 
                     /*
-                     * Jika pemain sebelumnya tidak mempunyai
-                     * akun, sistem tetap membuat akun baru.
+                     * Buat akun apabila sebelumnya
+                     * pemain belum memiliki akun.
                      */
 
                     $user = User::create([
@@ -227,20 +310,21 @@ class PlayerController extends Controller
                     $createdAccount = true;
                 }
 
+
                 /*
                  * Perbarui profil pemain.
-                 * Tidak mengubah ranking dan riwayat pertandingan.
+                 * Arsip musim tidak ikut diubah.
                  */
 
                 $player->update([
                     'name' => $data['name'],
                     'email' => $email,
                     'gender' => $data['gender'],
-                    'initial_score' => $data['initial_score'],
                     'user_id' => $user?->id,
                 ]);
             }, 3);
         } catch (QueryException $exception) {
+
             $this->handleDuplicateEmail($exception);
         }
 
@@ -255,23 +339,27 @@ class PlayerController extends Controller
     }
 
 
-    // Nonaktifkan pemain
+    /*
+    |--------------------------------------------------------------------------
+    | NONAKTIFKAN PEMAIN
+    |--------------------------------------------------------------------------
+    */
 
-    public function destroy(Request $request, Player $player)
-    {
+    public function destroy(
+        Request $request,
+        Player $player
+    ) {
         $player->load('user');
 
-        $this->ensureCanModify($request, $player);
+        $this->ensureCanModify(
+            $request,
+            $player
+        );
+
 
         /*
-        |--------------------------------------------------------------------------
-        | PERLINDUNGAN AKUN ADMIN
-        |--------------------------------------------------------------------------
-        |
-        | Akun administrator tidak boleh dinonaktifkan
-        | melalui fitur penghapusan pemain lama.
-        |
-        */
+         * Administrator tidak boleh dinonaktifkan.
+         */
 
         abort_if(
             $player->user?->role === 'admin',
@@ -279,21 +367,26 @@ class PlayerController extends Controller
             'Akun administrator tidak dapat dinonaktifkan.'
         );
 
+
         /*
-         * Pengguna tidak boleh menonaktifkan dirinya sendiri.
+         * Pengguna tidak boleh menonaktifkan
+         * akun miliknya sendiri.
          */
 
         abort_if(
-            (int) $player->user_id === (int) $request->user()->id,
+            (int) $player->user_id
+                === (int) $request->user()->id,
             403,
             'Tidak dapat menonaktifkan akun sendiri.'
         );
 
+
         DB::transaction(function () use ($player) {
 
             /*
-             * Pertahankan soft delete pemain.
-             * Riwayat pertandingan tidak ikut dihapus.
+             * Soft delete tetap digunakan.
+             * Riwayat pertandingan dan arsip musim
+             * tidak ikut dihapus.
              */
 
             $player->delete();
@@ -305,6 +398,7 @@ class PlayerController extends Controller
             }
         }, 3);
 
+
         return redirect()
             ->route('players.index')
             ->with(
@@ -314,28 +408,45 @@ class PlayerController extends Controller
     }
 
 
-    // Normalisasi input
+    /*
+    |--------------------------------------------------------------------------
+    | NORMALISASI INPUT
+    |--------------------------------------------------------------------------
+    */
 
-    private function normalizeInput(Request $request): void
-    {
+    private function normalizeInput(
+        Request $request
+    ): void {
+
         $email = Str::lower(
-            trim((string) $request->input('email', ''))
+            trim(
+                (string) $request->input('email', '')
+            )
         );
 
         $request->merge([
             'name' => trim(
                 (string) $request->input('name', '')
             ),
-            'email' => $email === '' ? null : $email,
+
+            'email' => $email === ''
+                ? null
+                : $email,
         ]);
     }
 
 
-    // Password default dari konfigurasi
+    /*
+    |--------------------------------------------------------------------------
+    | PASSWORD DEFAULT
+    |--------------------------------------------------------------------------
+    */
 
     private function defaultPassword(): string
     {
-        $password = config('pb_alfa.player_initial_password');
+        $password = config(
+            'pb_alfa.player_initial_password'
+        );
 
         if (
             !is_string($password)
@@ -351,27 +462,35 @@ class PlayerController extends Controller
     }
 
 
-    // Hak akses edit pemain
+    /*
+    |--------------------------------------------------------------------------
+    | HAK AKSES PENGELOLAAN PEMAIN
+    |--------------------------------------------------------------------------
+    */
 
     private function ensureCanModify(
         Request $request,
         Player $player
     ): void {
+
         $user = $request->user();
 
-        // Hanya Admin dan Pengelola
-        abort_unless($user->canManage(), 403);
+        // Hanya Admin dan Pengelola.
 
-        // Admin tetap memiliki akses edit penuh
+        abort_unless(
+            $user->canManage(),
+            403
+        );
+
+        // Administrator memiliki akses edit penuh.
+
         if ($user->isAdmin()) {
             return;
         }
 
         /*
-         * Pengelola tetap boleh mengedit pemain biasa,
-         * dirinya sendiri, dan sesama Pengelola.
-         *
-         * Data akun Admin tetap dilindungi.
+         * Pengelola tidak dapat mengubah
+         * profil akun administrator.
          */
 
         abort_if(
@@ -382,14 +501,21 @@ class PlayerController extends Controller
     }
 
 
-    // Penanganan email duplikat
+    /*
+    |--------------------------------------------------------------------------
+    | PENANGANAN EMAIL DUPLIKAT
+    |--------------------------------------------------------------------------
+    */
 
     private function handleDuplicateEmail(
         QueryException $exception
     ): void {
+
         if (
             (string) $exception->getCode() === '23000'
-            && (int) ($exception->errorInfo[1] ?? 0) === 1062
+            && (int) (
+                $exception->errorInfo[1] ?? 0
+            ) === 1062
         ) {
             throw ValidationException::withMessages([
                 'email' => 'Email sudah digunakan.',

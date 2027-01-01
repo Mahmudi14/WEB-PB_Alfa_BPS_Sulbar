@@ -35,28 +35,21 @@ $next->result !== null
 );
 @endphp
 
-<div class="adm-page adm-match-page">
+<div class="adm-page adm-match-page pb-match-admin">
 
-    <div class="adm-page__heading">
-        <div>
-            <span class="adm-eyebrow">
-                TOURNAMENT MATCH / EDIT RESULT
-            </span>
-
-            <h2>Edit Skor Turnamen</h2>
-
-            <p>
-                {{ $tournament->name }} —
-                {{ $tournament->set_format_label }}
-            </p>
-        </div>
-
-        <a href="{{ route('admin.tournaments.show', $tournament) }}" class="adm-btn adm-btn--secondary">
-            Kembali
-        </a>
-    </div>
+    @include('admin.matches._header', [
+    'heroEyebrow' => 'TOURNAMENT MATCH',
+    'heroTitle' => 'EDIT SKOR',
+    'heroDescription' => 'Perbarui hasil Liga atau Cup.',
+    'heroAccent' => 'TURNAMEN.',
+    'heroBackUrl' => route('admin.tournaments.show', $tournament),
+    ])
 
     <section class="adm-card adm-match-form-card">
+        <div class="adm-player-section-title">
+            <h3>{{ $tournament->name }}</h3>
+            <p>{{ $tournament->set_format_label }}</p>
+        </div>
 
         <div class="adm-match-teams">
 

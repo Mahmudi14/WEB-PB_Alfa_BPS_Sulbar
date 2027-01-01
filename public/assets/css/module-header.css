@@ -1,0 +1,171 @@
+/* ==================================================
+   PB ALFA - COMPACT MODULE HEADER
+
+   Landing page:
+   - Pemain
+   - Pertandingan
+   - Turnamen
+   - Kas
+================================================== */
+
+/* ==================================================
+   UKURAN HEADER GLOBAL
+================================================== */
+
+.site-main :is(.player-hero, .match-hero, .tr-hero, .cash-hero) {
+    box-sizing: border-box;
+    width: 100%;
+    height: auto;
+    min-height: 96px;
+
+    padding: 12px 22px;
+    border-radius: 15px;
+
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+/* ==================================================
+   KONTEN UTAMA HEADER
+================================================== */
+
+.site-main
+    :is(.player-hero, .match-hero, .tr-hero, .cash-hero)
+    > div:first-child {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* ==================================================
+   EYEBROW / LABEL HEADER
+================================================== */
+
+.site-main
+    :is(.player-hero, .match-hero, .tr-hero, .cash-hero)
+    :is(.player-eyebrow, .match-eyebrow, .tr-eyebrow, .cash-eyebrow) {
+    display: block;
+    font-size: 9px;
+    line-height: 1.4;
+    letter-spacing: 0.09em;
+}
+
+/* ==================================================
+   JUDUL HEADER
+================================================== */
+
+.site-main :is(.player-hero, .match-hero, .tr-hero, .cash-hero) h1 {
+    margin: 4px 0;
+
+    font-size: clamp(23px, 3vw, 32px);
+    line-height: 1.12;
+    letter-spacing: -0.04em;
+
+    overflow-wrap: anywhere;
+}
+
+/* ==================================================
+   DESKRIPSI HEADER
+================================================== */
+
+.site-main :is(.player-hero, .match-hero, .tr-hero, .cash-hero) p {
+    margin: 0;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+/* ==================================================
+   IKON DEKORASI
+
+   Pemain       : #1
+   Pertandingan : VS
+   Kas          : Rp
+================================================== */
+
+.site-main
+    :is(
+        .player-hero__decoration,
+        .match-hero__decoration,
+        .cash-hero__decoration
+    ) {
+    font-size: 56px;
+    line-height: 1;
+}
+
+/* ==================================================
+   TOMBOL BUAT TURNAMEN
+================================================== */
+
+.site-main .tr-hero .tr-hero__actions {
+    flex: 0 0 auto;
+    width: auto;
+}
+
+.site-main .tr-hero .tr-hero__actions .tr-btn {
+    width: auto;
+    min-height: 36px;
+
+    padding: 7px 12px;
+
+    font-size: 11px;
+    border-radius: 8px;
+}
+
+/* ==================================================
+   RESPONSIVE MOBILE
+================================================== */
+
+@media (max-width: 600px) {
+    /* HEADER */
+
+    .site-main :is(.player-hero, .match-hero, .tr-hero, .cash-hero) {
+        min-height: 96px;
+
+        padding: 10px 13px;
+        gap: 8px;
+
+        border-radius: 12px;
+    }
+
+    /* JUDUL */
+
+    .site-main :is(.player-hero, .match-hero, .tr-hero, .cash-hero) h1 {
+        font-size: clamp(19px, 5.5vw, 25px);
+
+        margin: 3px 0;
+    }
+
+    /* DESKRIPSI */
+
+    .site-main :is(.player-hero, .match-hero, .tr-hero, .cash-hero) p {
+        font-size: 10px;
+    }
+
+    /* SEMBUNYIKAN DEKORASI */
+
+    .site-main
+        :is(
+            .player-hero__decoration,
+            .match-hero__decoration,
+            .cash-hero__decoration
+        ) {
+        display: none;
+    }
+
+    /* TOMBOL BUAT TURNAMEN */
+
+    .site-main .tr-hero .tr-hero__actions {
+        max-width: 38%;
+    }
+
+    .site-main .tr-hero .tr-hero__actions .tr-btn {
+        min-height: 36px;
+
+        padding: 6px 8px;
+
+        font-size: 10px;
+        white-space: normal;
+    }
+}

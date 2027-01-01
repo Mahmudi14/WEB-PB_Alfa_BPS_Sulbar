@@ -3,13 +3,41 @@
 namespace App\Services;
 
 use App\Models\Player;
+use App\Models\Season;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 class PlayerRankingService
 {
     public function all()
     {
-        $regular = CompletedMatchQuery::regular()
+        return $this->forActiveSeason(Season::active());
+    }
+
+    public function forActiveSeason(
+        Season $season,
+        bool $includeInactive = false,
+        ?array $points = null
+    ) {
+        if (!$season->isActive()) {
+            throw new \InvalidArgumentException(
+                'Gunakan arsip untuk musim yang sudah ditutup.'
+            );
+        }
+
+        $points ??= $season->rankingPoints();
+
+        /*
+        |--------------------------------------------------------------------------
+        | PERTANDINGAN REGULER
+        |--------------------------------------------------------------------------
+        */
+
+        $regular = $this->filterSeason(
+            CompletedMatchQuery::verifiedRegular(),
+            'm.played_on',
+            $season
+        )
             ->join(
                 'match_participants as mp',
                 'mp.match_id',
@@ -27,10 +55,27 @@ class PlayerRankingService
                 END AS outcome
             ");
 
-        $tournamentA = CompletedMatchQuery::tournament()
+        /*
+        |--------------------------------------------------------------------------
+        | PERTANDINGAN TURNAMEN TIM A
+        |--------------------------------------------------------------------------
+        */
+
+        $tournamentA = $this->filterSeason(
+            CompletedMatchQuery::verifiedTournament(),
+            'tf.played_on',
+            $season
+        )
             ->join('tournament_entry_players as tep', function ($join) {
-                $join->on('tep.entry_id', '=', 'tf.a_entry_id')
-                    ->on('tep.tournament_id', '=', 'tf.tournament_id');
+                $join->on(
+                    'tep.entry_id',
+                    '=',
+                    'tf.a_entry_id'
+                )->on(
+                    'tep.tournament_id',
+                    '=',
+                    'tf.tournament_id'
+                );
             })
             ->select('tep.player_id')
             ->selectRaw("
@@ -41,10 +86,27 @@ class PlayerRankingService
                 END AS outcome
             ");
 
-        $tournamentB = CompletedMatchQuery::tournament()
+        /*
+        |--------------------------------------------------------------------------
+        | PERTANDINGAN TURNAMEN TIM B
+        |--------------------------------------------------------------------------
+        */
+
+        $tournamentB = $this->filterSeason(
+            CompletedMatchQuery::verifiedTournament(),
+            'tf.played_on',
+            $season
+        )
             ->join('tournament_entry_players as tep', function ($join) {
-                $join->on('tep.entry_id', '=', 'tf.b_entry_id')
-                    ->on('tep.tournament_id', '=', 'tf.tournament_id');
+                $join->on(
+                    'tep.entry_id',
+                    '=',
+                    'tf.b_entry_id'
+                )->on(
+                    'tep.tournament_id',
+                    '=',
+                    'tf.tournament_id'
+                );
             })
             ->select('tep.player_id')
             ->selectRaw("
@@ -55,6 +117,12 @@ class PlayerRankingService
                 END AS outcome
             ");
 
+        /*
+        |--------------------------------------------------------------------------
+        | GABUNGKAN SELURUH HASIL PERTANDINGAN
+        |--------------------------------------------------------------------------
+        */
+
         $all = $regular
             ->unionAll($tournamentA)
             ->unionAll($tournamentB);
@@ -64,21 +132,39 @@ class PlayerRankingService
             ->select('hasil.player_id')
             ->selectRaw('COUNT(*) AS played_count')
             ->selectRaw("
-                SUM(CASE WHEN outcome = 'win'
-                    THEN 1 ELSE 0 END) AS wins
+                SUM(
+                    CASE WHEN outcome = 'win'
+                    THEN 1 ELSE 0 END
+                ) AS wins
             ")
             ->selectRaw("
-                SUM(CASE WHEN outcome = 'draw'
-                    THEN 1 ELSE 0 END) AS draws
+                SUM(
+                    CASE WHEN outcome = 'draw'
+                    THEN 1 ELSE 0 END
+                ) AS draws
             ")
             ->selectRaw("
-                SUM(CASE WHEN outcome = 'loss'
-                    THEN 1 ELSE 0 END) AS losses
+                SUM(
+                    CASE WHEN outcome = 'loss'
+                    THEN 1 ELSE 0 END
+                ) AS losses
             ")
             ->groupBy('hasil.player_id');
 
-        $players = Player::query()
-            ->with('user')
+        /*
+        |--------------------------------------------------------------------------
+        | HITUNG POIN PEMAIN
+        |--------------------------------------------------------------------------
+        */
+
+        $query = Player::query()
+            ->with('user');
+
+        if ($includeInactive) {
+            $query->withTrashed();
+        }
+
+        $players = $query
             ->leftJoinSub(
                 $stats,
                 'stats',
@@ -105,11 +191,15 @@ class PlayerRankingService
             ->selectRaw("
                 (
                     players.initial_score
-                    + COALESCE(stats.wins, 0) * 30
-                    + COALESCE(stats.draws, 0) * 10
-                    - COALESCE(stats.losses, 0) * 30
+                    + COALESCE(stats.wins, 0) * ?
+                    + COALESCE(stats.draws, 0) * ?
+                    + COALESCE(stats.losses, 0) * ?
                 ) AS total_score
-            ")
+            ", [
+                $points['win'],
+                $points['draw'],
+                $points['loss'],
+            ])
             ->orderByDesc('total_score')
             ->orderByDesc('wins')
             ->orderByDesc('draws')
@@ -118,10 +208,27 @@ class PlayerRankingService
             ->orderBy('players.id')
             ->get();
 
-        $positions = ['L' => 0, 'P' => 0];
+        /*
+        |--------------------------------------------------------------------------
+        | RANKING PUTRA DAN PUTRI
+        |--------------------------------------------------------------------------
+        */
+
+        $positions = [
+            'L' => 0,
+            'P' => 0,
+        ];
 
         foreach ($players as $player) {
-            if (!array_key_exists($player->gender, $positions)) {
+            $player->rank_position = null;
+
+            if (
+                $player->trashed()
+                || !array_key_exists(
+                    $player->gender,
+                    $positions
+                )
+            ) {
                 continue;
             }
 
@@ -130,5 +237,36 @@ class PlayerRankingService
         }
 
         return $players;
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | FILTER PERTANDINGAN BERDASARKAN MUSIM
+    |--------------------------------------------------------------------------
+    */
+
+    private function filterSeason(
+        Builder $query,
+        string $column,
+        Season $season
+    ): Builder {
+        $query->where(str_replace('played_on', 'season_id', $column), $season->id);
+        if ($season->starts_on !== null) {
+            $query->where(
+                $column,
+                '>=',
+                $season->starts_on->toDateString()
+            );
+        }
+
+        if ($season->ends_on !== null) {
+            $query->where(
+                $column,
+                '<=',
+                $season->ends_on->toDateString()
+            );
+        }
+
+        return $query;
     }
 }

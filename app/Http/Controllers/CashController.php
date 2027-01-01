@@ -20,6 +20,10 @@ class CashController extends Controller
                 'string',
                 'max:100',
             ],
+            'type' => [
+                'nullable',
+                Rule::in(['all', 'pemasukan', 'pengeluaran']),
+            ],
             'kok_status' => [
                 'nullable',
                 Rule::in([
@@ -28,17 +32,18 @@ class CashController extends Controller
                     'paid',
                 ]),
             ],
-            'per_page' => [
-                'nullable',
-                Rule::in(['25', '50', '100']),
-            ],
         ]);
 
         $search = trim((string) ($validated['q'] ?? ''));
 
-        $kokStatus = $validated['kok_status'] ?? 'all';
+        $transactionType = $validated['type'] ?? 'all';
 
-        $perPage = (int) ($validated['per_page'] ?? 25);
+        // Catatan pembayaran kok adalah pemasukan, bukan pengeluaran.
+        $kokStatus = $transactionType === 'pengeluaran'
+            ? 'all'
+            : ($validated['kok_status'] ?? 'all');
+
+        $perPage = 25;
 
 
         // Query riwayat transaksi.
@@ -53,6 +58,11 @@ class CashController extends Controller
             );
         }
 
+
+        // Filter jenis sebelum pagination. Ringkasan kas tetap global.
+        if ($transactionType !== 'all') {
+            $transactionQuery->where('type', $transactionType);
+        }
 
         // Filter khusus catatan kok otomatis.
         if ($kokStatus === 'unpaid') {
@@ -75,7 +85,11 @@ class CashController extends Controller
             ->orderByDesc('transaction_date')
             ->orderByDesc('id')
             ->paginate($perPage)
-            ->withQueryString();
+            ->appends([
+                'q' => $search,
+                'type' => $transactionType,
+                'kok_status' => $kokStatus,
+            ]);
 
 
         // Ringkasan menghitung SELURUH transaksi aktif.
@@ -116,7 +130,8 @@ class CashController extends Controller
             'balance',
             'perPage',
             'search',
-            'kokStatus'
+            'kokStatus',
+            'transactionType'
         ));
     }
 

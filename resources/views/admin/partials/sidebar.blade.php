@@ -38,6 +38,18 @@ $adminMenus = [
 'icon' => 'image',
 ],
 [
+'title' => 'Aturan Pertandingan',
+'route' => 'admin.match-rules.index',
+'active' => ['admin.match-rules.*'],
+'icon' => 'settings',
+],
+[
+'title' => 'Manajemen Musim',
+'route' => 'admin.seasons.index',
+'active' => ['admin.seasons.*'],
+'icon' => 'trophy',
+],
+[
 'title' => 'Pengaturan Website',
 'route' => 'admin.settings.edit',
 'active' => ['admin.settings.*'],
@@ -55,17 +67,24 @@ $adminMenus = [
 
             @if(($siteSettings ?? null)?->logo_path)
 
-            <img src="{{ asset('storage/' . $siteSettings->logo_path) }}" alt="Logo PB Alfa" width="44" height="44">
+            <img src="{{ asset(
+                        'storage/' . $siteSettings->logo_path
+                    ) }}" alt="Logo PB Alfa" width="44" height="44">
 
             @else
+
             PB
+
             @endif
 
         </span>
 
         <span class="adm-brand__identity">
+
             <strong>PB ALFA</strong>
+
             <small>BPS SULAWESI BARAT</small>
+
         </span>
 
     </a>
@@ -84,6 +103,7 @@ $adminMenus = [
             @foreach($adminMenus as $menu)
 
             @php
+
             $available =
             \Illuminate\Support\Facades\Route::has(
             $menu['route']
@@ -92,6 +112,7 @@ $adminMenus = [
             $active = request()->routeIs(
             ...$menu['active']
             );
+
             @endphp
 
             @if($available)
@@ -153,9 +174,13 @@ $adminMenus = [
 
             <svg class="adm-sidebar__external" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+
                 <path d="M13 5h6v6" />
+
                 <path d="M19 5l-9 9" />
+
                 <path d="M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
+
             </svg>
 
         </a>

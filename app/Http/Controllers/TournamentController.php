@@ -28,7 +28,7 @@ class TournamentController extends Controller
         $filters = $request->validate([
             'cari' => ['nullable', 'string', 'max:100'],
             'format' => ['nullable', 'in:liga,cup'],
-            'status' => ['nullable', 'in:draft,active,completed'],
+            'status' => ['nullable', 'in:draft,active,completed,cancelled'],
         ]);
 
         $cari = trim($filters['cari'] ?? '');

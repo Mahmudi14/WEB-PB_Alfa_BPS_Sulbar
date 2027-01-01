@@ -14,36 +14,18 @@ $needsReview = $isAuto
 && $transaction->shuttlecock_review_required;
 @endphp
 
-<div class="adm-page adm-ca-page">
+<div class="adm-page adm-ca-page pb-ca-admin">
 
-    <div class="adm-page__heading">
-
-        <div>
-            <span class="adm-eyebrow">
-                FINANCIAL MANAGEMENT / DETAIL
-            </span>
-
-            <h2>Detail Transaksi</h2>
-
-            <p>
-                Informasi lengkap transaksi kas
-                nomor #{{ $transaction->id }}.
-            </p>
-        </div>
-
-        <div class="adm-player-page-actions">
-
-            <a href="{{ route('admin.cash.index') }}" class="adm-btn adm-btn--secondary">
-                Kembali
-            </a>
-
-            <a href="{{ route('admin.cash.edit', $transaction) }}" class="adm-btn adm-btn--primary">
-                Edit Transaksi
-            </a>
-
-        </div>
-
-    </div>
+    @include('admin.cash._header', [
+    'heroEyebrow' => 'FINANCIAL MANAGEMENT / DETAIL',
+    'heroTitle' => 'DETAIL',
+    'heroAccent' => 'TRANSAKSI.',
+    'heroDescription' => 'Informasi transaksi kas #' . $transaction->id . '.',
+    'heroActions' => [
+    ['url' => route('admin.cash.index'), 'label' => 'Kembali', 'icon' => 'back', 'secondary' => true],
+    ['url' => route('admin.cash.edit', $transaction), 'label' => 'Edit Transaksi', 'icon' => 'edit'],
+    ],
+    ])
 
 
     {{-- NOMINAL UTAMA --}}

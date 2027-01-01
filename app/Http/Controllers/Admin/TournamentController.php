@@ -21,7 +21,7 @@ class TournamentController extends Controller
         $filters = $request->validate([
             'cari' => ['nullable', 'string', 'max:100'],
             'format' => ['nullable', 'in:liga,cup'],
-            'status' => ['nullable', 'in:draft,active,completed'],
+            'status' => ['nullable', 'in:draft,active,completed,cancelled'],
         ]);
 
         $cari = trim($filters['cari'] ?? '');
@@ -70,6 +70,10 @@ class TournamentController extends Controller
             ->selectRaw(
                 "SUM(CASE WHEN status = 'completed'
                     THEN 1 ELSE 0 END) AS completed"
+            )
+            ->selectRaw(
+                "SUM(CASE WHEN status = 'cancelled'
+                    THEN 1 ELSE 0 END) AS cancelled"
             )
             ->first();
 

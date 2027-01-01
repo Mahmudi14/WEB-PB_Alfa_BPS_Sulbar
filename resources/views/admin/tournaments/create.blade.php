@@ -24,28 +24,16 @@ $tournament->set_format ?? 'two_draw'
 
 @section('content')
 
-<div class="adm-page adm-tr-page">
+<div class="adm-page adm-tr-page pb-tr-admin">
 
-    <div class="adm-page__heading">
-        <div>
-            <span class="adm-eyebrow">
-                TOURNAMENT SETUP / LANGKAH 1
-            </span>
-
-            <h2>{{ $editing ? 'Edit Aturan Turnamen' : 'Buat Turnamen' }}</h2>
-
-            <p>
-                Tentukan format kompetisi, sistem skor,
-                dan aturan klasemen.
-            </p>
-        </div>
-
-        <a href="{{ $editing
-                ? route('admin.tournaments.show', $tournament)
-                : route('admin.tournaments.index') }}" class="adm-btn adm-btn--secondary">
-            Kembali
-        </a>
-    </div>
+    @include('admin.tournaments._header', [
+    'heroEyebrow' => 'TOURNAMENT SETUP / LANGKAH 1',
+    'heroTitle' => $editing ? 'EDIT ATURAN' : 'BUAT',
+    'heroAccent' => 'TURNAMEN.',
+    'heroDescription' => 'Atur format, skor, dan klasemen.',
+    'heroUrl' => $editing ? route('admin.tournaments.show', $tournament) : route('admin.tournaments.index'),
+    'heroLabel' => 'Kembali',
+    ])
 
     <form method="POST" action="{{ $editing
               ? route('admin.tournaments.rules.update', $tournament)
