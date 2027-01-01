@@ -7,9 +7,17 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
-/** Apply only to BadmintonMatch and TournamentFixture. */
+/**
+ * Apply only to BadmintonMatch and TournamentFixture.
+ *
+ * @mixin \Illuminate\Database\Eloquent\Model
+ */
 trait ProtectsMatchSeason
 {
+    abstract public static function saving($callback);
+
+    abstract public static function deleting($callback);
+
     public static function bootProtectsMatchSeason(): void
     {
         static::saving(function (Model $model): void {
